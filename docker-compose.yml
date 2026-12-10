@@ -1,0 +1,94 @@
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: llm-gateway-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-rootpass}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-gateway}
+      MYSQL_USER: ${MYSQL_USER:-gateway}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-gatewaypass}
+    ports:
+      - "${MYSQL_PORT:-3306}:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-p${MYSQL_ROOT_PASSWORD:-rootpass}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - gateway
+
+  redis:
+    image: redis:7.4-alpine
+    container_name: llm-gateway-redis
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--requirepass", "${REDIS_PASSWORD:-redispass}"]
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD:-redispass}", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - gateway
+
+  # Atlas Local supports Atlas Search + Vector Search ($vectorSearch),
+  # which standard mongo Community Server does NOT.
+  mongodb:
+    image: mongodb/mongodb-atlas-local:8.0
+    container_name: llm-gateway-mongodb
+    restart: unless-stopped
+    environment:
+      MONGODB_INITDB_ROOT_USERNAME: ${MONGO_USER:-root}
+      MONGODB_INITDB_ROOT_PASSWORD: ${MONGO_PASSWORD:-mongopass}
+    ports:
+      - "${MONGO_PORT:-27017}:27017"
+    volumes:
+      - mongodb_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.runCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - gateway
+
+  fastapi:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: llm-gateway-api
+    restart: unless-stopped
+    ports:
+      - "${API_PORT:-8000}:8000"
+    environment:
+      MYSQL_URL: mysql+pymysql://${MYSQL_USER:-gateway}:${MYSQL_PASSWORD:-gatewaypass}@mysql:3306/${MYSQL_DATABASE:-gateway}
+      REDIS_URL: redis://:${REDIS_PASSWORD:-redispass}@redis:6379/0
+      MONGO_URL: mongodb://${MONGO_USER:-root}:${MONGO_PASSWORD:-mongopass}@mongodb:27017/?directConnection=true
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      mongodb:
+        condition: service_healthy
+    volumes:
+      - ./app:/code/app
+      - ./alembic:/code/alembic
+      - ./alembic.ini:/code/alembic.ini
+    networks:
+      - gateway
+
+volumes:
+  mysql_data:
+  redis_data:
+  mongodb_data:
+
+networks:
+  gateway:
+    driver: bridge
