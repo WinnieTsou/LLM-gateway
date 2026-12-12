@@ -50,6 +50,7 @@ services:
       - "${MONGO_PORT:-27017}:27017"
     volumes:
       - mongodb_data:/data/db
+      - mongodb_config:/data/configdb
     healthcheck:
       test: ["CMD", "mongosh", "--quiet", "--eval", "db.runCommand('ping').ok"]
       interval: 10s
@@ -88,6 +89,7 @@ volumes:
   mysql_data:
   redis_data:
   mongodb_data:
+  mongodb_config:
 
 networks:
   gateway:
