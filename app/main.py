@@ -6,8 +6,11 @@ from pymongo import MongoClient
 from sqlalchemy import text
 
 from app.db import engine as mysql_engine
+from app.routers import chat
 
 app = FastAPI(title="LLM Gateway")
+
+app.include_router(chat.router)
 
 redis_client = redis.from_url(os.environ["REDIS_URL"])
 mongo_client = MongoClient(os.environ["MONGO_URL"])
