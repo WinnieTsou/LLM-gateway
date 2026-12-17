@@ -83,6 +83,7 @@ services:
       - ./app:/code/app
       - ./alembic:/code/alembic
       - ./alembic.ini:/code/alembic.ini
+      - ./scripts:/code/scripts
     networks:
       - gateway
 
