@@ -1,4 +1,5 @@
 from app.db import SessionLocal
+from app.services import api_key
 from app.services import team
 
 def main():
@@ -13,10 +14,18 @@ def main():
         print("Monthly token budget cannot be empty")
         return
 
+    raw, hashed, prefix = api_key.generate_api_key()
+
     db = SessionLocal()
     try:
         new_team = team.create(db, {"name": name, "monthly_token_budget": monthly_token_budget})
-        print(f"created team: {new_team.id}")
+        new_api_key = api_key.create(db, {
+            "team_id": new_team.id,
+            "hash_key": hashed,
+            "key_prefix": prefix,
+            "is_active": 1,
+        })
+        print(f"created team: {new_team.id}, token: {raw}")
     finally:
         db.close()
 
